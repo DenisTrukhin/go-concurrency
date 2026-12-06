@@ -5,7 +5,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/go-concurrency/database"
+	"github.com/go-concurrency/database/network"
 	"go.uber.org/zap"
 )
 
@@ -20,9 +20,10 @@ func main() {
 
 	go func() {
 		defer close(done)
-		if err := database.Run(logger); err != nil {
-			logger.Error("Process failed", zap.Error(err))
-		}
+		func() {
+			nw := network.NewNetwork(logger)
+			nw.RunServer()
+		}()
 	}()
 
 	select {

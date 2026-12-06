@@ -1,6 +1,9 @@
 package storage
 
-import "errors"
+import (
+	"errors"
+	"sync"
+)
 
 type Engine interface {
 	Get(string) (string, error)
@@ -10,10 +13,13 @@ type Engine interface {
 
 type engine struct {
 	storage map[string]string
+	mu      sync.RWMutex
 }
 
 func (e *engine) Get(key string) (string, error) {
+	e.mu.RLock()
 	value, ok := e.storage[key]
+	e.mu.RUnlock()
 	if !ok {
 		return "", errors.New("key is absent")
 	}
@@ -21,6 +27,9 @@ func (e *engine) Get(key string) (string, error) {
 }
 
 func (e *engine) Set(key, value string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
 	if _, ok := e.storage[key]; ok {
 		return errors.New("key already stored")
 	}
@@ -29,6 +38,9 @@ func (e *engine) Set(key, value string) error {
 }
 
 func (e *engine) Delete(key string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
 	if _, ok := e.storage[key]; !ok {
 		return errors.New("key not found")
 	}
