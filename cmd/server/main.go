@@ -5,7 +5,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/go-concurrency/database"
+	"github.com/go-concurrency/database/config"
+	"github.com/go-concurrency/database/network"
 	"go.uber.org/zap"
 )
 
@@ -16,13 +17,21 @@ func main() {
 	logger, _ := zap.NewProduction()
 	defer logger.Sync()
 
+	flags := config.ParseFlags()
+	cfg, err := config.LoadConfig(logger, flags)
+	if err != nil {
+		logger.Error("fail to load config", zap.Error(err))
+		return
+	}
+
 	done := make(chan struct{})
 
 	go func() {
 		defer close(done)
-		if err := database.Run(logger); err != nil {
-			logger.Error("Process failed", zap.Error(err))
-		}
+		func() {
+			nw := network.NewNetwork(logger, cfg)
+			nw.RunServer(cfg)
+		}()
 	}()
 
 	select {
