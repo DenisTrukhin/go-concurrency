@@ -19,7 +19,7 @@ func (s *storage) Store(request *dbquery.Request) (string, error) {
 	case dbquery.Get:
 		return s.engine.Get(request.Key)
 	case dbquery.Set:
-		return "", s.engine.Set(request.Key, *request.Value)
+		return "", s.engine.Set(request.Key, request.Value)
 	case dbquery.Del:
 		return "", s.engine.Delete(request.Key)
 	default:

@@ -10,14 +10,13 @@ import (
 
 func TestParserValid(t *testing.T) {
 	parser := NewParser()
-	value := "asd"
 	for _, test := range []struct {
 		name    string
 		query   string
 		request *query.Request
 	}{
 		{"get valid", "GET qwe", &query.Request{Command: query.Get, Key: "qwe"}},
-		{"set valid", "SET qwe asd", &query.Request{Command: query.Set, Key: "qwe", Value: &value}},
+		{"set valid", "SET qwe asd", &query.Request{Command: query.Set, Key: "qwe", Value: "asd"}},
 		{"del valid", "DEL qwe", &query.Request{Command: query.Del, Key: "qwe"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -30,7 +30,7 @@ func (e *engine) Set(key, value string) error {
 
 func (e *engine) Delete(key string) error {
 	if _, ok := e.storage[key]; !ok {
-		return errors.New("key not found")
+		return nil
 	}
 	delete(e.storage, key)
 	return nil

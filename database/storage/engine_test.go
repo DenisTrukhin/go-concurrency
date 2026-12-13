@@ -49,8 +49,7 @@ func TestEngineDeleteNotFound(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			engine.storage = test.storage
 			err := engine.Delete("qwe")
-
-			require.EqualError(t, err, "key not found")
+			assert.Nil(t, err)
 		})
 	}
 }
