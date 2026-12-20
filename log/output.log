@@ -1,0 +1,16 @@
+{"level":"info","ts":1797783386.1794078,"caller":"network/server.go:97","msg":"Database server started"}
+{"level":"info","ts":1797783443.274444,"caller":"network/server.go:66","msg":"Received data","query":"SET qwe asd\n"}
+{"level":"info","ts":1797783443.274488,"caller":"network/server.go:74","msg":"OK","output":"OK"}
+{"level":"info","ts":1797783474.778719,"caller":"network/server.go:66","msg":"Received data","query":"GET qwe\n"}
+{"level":"info","ts":1797783474.778771,"caller":"network/server.go:74","msg":"OK","output":"asd"}
+{"level":"info","ts":1797783494.5557601,"caller":"network/server.go:52","msg":"Client disconnected"}
+{"level":"info","ts":1797783494.556421,"caller":"network/server.go:66","msg":"Received data","query":"GET qwe\n"}
+{"level":"info","ts":1797783494.556534,"caller":"network/server.go:74","msg":"OK","output":"asd"}
+{"level":"info","ts":1797783743.273841,"caller":"network/server.go:50","msg":"Client idle timeout"}
+{"level":"info","ts":1797783794.5559402,"caller":"network/server.go:50","msg":"Client idle timeout"}
+{"level":"info","ts":1797784117.8186932,"caller":"network/server.go:66","msg":"Received data","query":"GET qwe\n"}
+{"level":"info","ts":1797784117.818888,"caller":"network/server.go:74","msg":"OK","output":"asd"}
+{"level":"info","ts":1797784119.469482,"caller":"network/server.go:52","msg":"Client disconnected"}
+{"level":"info","ts":1797784134.859532,"caller":"server/main.go:60","msg":"Session interrupted"}
+{"level":"info","ts":1797784146.225062,"caller":"network/server.go:97","msg":"Database server started"}
+{"level":"info","ts":1797784156.658311,"caller":"server/main.go:60","msg":"Session interrupted"}
