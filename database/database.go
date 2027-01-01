@@ -8,7 +8,7 @@ import (
 )
 
 type Database interface {
-	Run()
+	ProcessQuery(string) (string, error)
 }
 
 type database struct {
@@ -24,7 +24,7 @@ func (db *database) ProcessQuery(query string) (string, error) {
 	return db.storage.Store(request)
 }
 
-func newDatabase() *database {
+func NewDatabase() *database {
 	return &database{
 		compute: appcompute.NewCompute(),
 		storage: appstorage.NewStorage(),

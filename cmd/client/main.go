@@ -5,7 +5,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/go-concurrency/database"
 	"go.uber.org/zap"
 )
 
@@ -20,15 +19,13 @@ func main() {
 
 	go func() {
 		defer close(done)
-		if err := database.Run(logger); err != nil {
-			logger.Error("Process failed", zap.Error(err))
-		}
+		RunClient(logger)
 	}()
 
 	select {
 	case <-ctx.Done():
 		logger.Info("Session interrupted")
 	case <-done:
-		logger.Info("Session stopped")
+		logger.Info("Client stopped")
 	}
 }
