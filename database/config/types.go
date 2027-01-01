@@ -92,26 +92,26 @@ func (s MessageSize) MarshalText() ([]byte, error) {
 	}
 }
 
-type engineConfig struct {
+type EngineConfig struct {
 	Type string `yaml:"type"`
 }
 
-type networkConfig struct {
+type NetworkConfig struct {
 	Address        string        `yaml:"address"`
 	MaxConnections int           `yaml:"max_connections"`
 	MaxMessageSize MessageSize   `yaml:"max_message_size"`
 	IdleTimeout    time.Duration `yaml:"idle_timeout"`
 }
 
-type loggingConfig struct {
+type LoggingConfig struct {
 	Level  zap.AtomicLevel `yaml:"level"`
 	Output string          `yaml:"output"`
 }
 
 type Config struct {
-	Engine  engineConfig  `yaml:"engine"`
-	Network networkConfig `yaml:"network"`
-	Logging loggingConfig `yaml:"logging"`
+	Engine  EngineConfig  `yaml:"engine"`
+	Network NetworkConfig `yaml:"network"`
+	Logging LoggingConfig `yaml:"logging"`
 }
 
 func (c Config) Validate() error {

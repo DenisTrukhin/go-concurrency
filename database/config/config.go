@@ -41,14 +41,14 @@ func LoadConfig(flags configFlags) (Config, error) {
 	}
 
 	cfg := Config{
-		Engine: engineConfig{Type: defaultEngineType},
-		Network: networkConfig{
+		Engine: EngineConfig{Type: defaultEngineType},
+		Network: NetworkConfig{
 			Address:        defaultNetworkAddress,
 			MaxConnections: defaultNetworkMaxConnections,
 			MaxMessageSize: defaultNetworkMaxMessageSize,
 			IdleTimeout:    defaultNetworkIdleTimeout,
 		},
-		Logging: loggingConfig{
+		Logging: LoggingConfig{
 			Level:  zap.NewAtomicLevelAt(defaultLoggingLevel),
 			Output: defaultLoggingOutput,
 		},

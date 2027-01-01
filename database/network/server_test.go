@@ -15,12 +15,16 @@ import (
 
 const testTimeout = 5 * time.Second
 
-func testNetwork(limit int, idleTimeout time.Duration) *network {
-	var cfg config.Config
-	cfg.Network.MaxConnections = limit
-	cfg.Network.MaxMessageSize = 4 * config.KB
-	cfg.Network.IdleTimeout = idleTimeout
-	return NewNetwork(zap.NewNop(), cfg)
+func testNetwork(limit int, idleTimeout time.Duration, handler Handler) *network {
+	return NewNetwork(zap.NewNop(), config.NetworkConfig{
+		MaxConnections: limit,
+		MaxMessageSize: 4 * config.KB,
+		IdleTimeout:    idleTimeout,
+	}, handler)
+}
+
+func echo(request string) string {
+	return strings.TrimSuffix(request, "\n")
 }
 
 type testClient struct {
@@ -80,28 +84,19 @@ func pipeClient(t *testing.T, n *network) *testClient {
 }
 
 func TestHandleConnectionSuccess(t *testing.T) {
-	client := pipeClient(t, testNetwork(1, 0))
-	require.Equal(t, "OK\n", client.query(t, "SET key value"))
-}
-
-func TestHandleConnectionQueryError(t *testing.T) {
-	client := pipeClient(t, testNetwork(1, 0))
-	require.Equal(t, "failed: key is absent\n", client.query(t, "GET missing"))
-}
-
-func TestHandleConnectionAfterQueryError(t *testing.T) {
-	client := pipeClient(t, testNetwork(1, 0))
-	require.Equal(t, "failed: fail to compute: fail to parse command: invalid query\n", client.query(t, "GET"))
-	require.Equal(t, "OK\n", client.query(t, "SET key value"))
+	client := pipeClient(t, testNetwork(1, 0, func(request string) string {
+		return strings.ToUpper(echo(request))
+	}))
+	require.Equal(t, "HELLO\n", client.query(t, "hello"))
 }
 
 func TestHandleConnectionMultipleQueries(t *testing.T) {
-	client := pipeClient(t, testNetwork(1, 0))
-	_, err := io.WriteString(client, "SET key ")
+	client := pipeClient(t, testNetwork(1, 0, echo))
+	_, err := io.WriteString(client, "hel")
 	require.NoError(t, err)
-	_, err = io.WriteString(client, "value\nGET key\nDEL key\n")
+	_, err = io.WriteString(client, "lo\nsecond\nthird\n")
 	require.NoError(t, err)
-	for _, want := range []string{"OK\n", "value\n", "OK\n"} {
+	for _, want := range []string{"hello\n", "second\n", "third\n"} {
 		response, err := client.reader.ReadString('\n')
 		require.NoError(t, err)
 		require.Equal(t, want, response)
@@ -109,23 +104,23 @@ func TestHandleConnectionMultipleQueries(t *testing.T) {
 }
 
 func TestHandleConnectionClientDisconnect(t *testing.T) {
-	n := testNetwork(1, 0)
+	n := testNetwork(1, 0, func(request string) string {
+		t.Errorf("received incomplete request %q", request)
+		return ""
+	})
 	server, client := net.Pipe()
 	done := startHandler(t, n, server)
 	c := newTestClient(t, client)
-	_, err := io.WriteString(c, "SET key value")
+	_, err := io.WriteString(c, "incomplete")
 	require.NoError(t, err)
 	require.NoError(t, c.Close())
 	waitForHandler(t, done)
-
-	_, err = n.db.ProcessQuery("GET key")
-	require.EqualError(t, err, "key is absent")
 }
 
 func TestHandleConnectionIdleTimeout(t *testing.T) {
 	const timeout = 50 * time.Millisecond
 	start := time.Now()
-	client := pipeClient(t, testNetwork(1, timeout))
+	client := pipeClient(t, testNetwork(1, timeout, echo))
 	_, err := client.reader.ReadByte()
 	require.ErrorIs(t, err, io.EOF)
 	require.GreaterOrEqual(t, time.Since(start), timeout)
@@ -146,13 +141,13 @@ func TestHandleConnectionDeadlineReset(t *testing.T) {
 	const timeout = time.Minute
 	server, client := net.Pipe()
 	conn := &deadlineConn{Conn: server}
-	done := startHandler(t, testNetwork(1, timeout), conn)
+	done := startHandler(t, testNetwork(1, timeout, echo), conn)
 	c := newTestClient(t, client)
-	_, err := io.WriteString(c, "SET key ")
+	_, err := io.WriteString(c, "hel")
 	require.NoError(t, err)
 	before := time.Now()
-	require.Equal(t, "OK\n", c.query(t, "value"))
-	require.Equal(t, "value\n", c.query(t, "GET key"))
+	require.Equal(t, "hello\n", c.query(t, "lo"))
+	require.Equal(t, "next\n", c.query(t, "next"))
 	require.NoError(t, c.Close())
 	waitForHandler(t, done)
 
@@ -174,26 +169,29 @@ func TestHandleConnectionMaxMessageSize(t *testing.T) {
 		{"small buffer above limit", 10, 11},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			n := testNetwork(1, 0)
+			n := testNetwork(1, 0, func(request string) string {
+				if test.size > test.limit {
+					t.Errorf("received oversized request %q", request)
+				}
+				return echo(request)
+			})
 			n.maxMessageSize = test.limit
 			client := pipeClient(t, n)
 			// The terminating newline counts towards the limit.
-			value := strings.Repeat("x", test.size-len("SET k \n"))
+			value := strings.Repeat("x", test.size-1)
 			if test.size <= test.limit {
-				require.Equal(t, "OK\n", client.query(t, "SET k "+value))
+				require.Equal(t, value+"\n", client.query(t, value))
 				return
 			}
 
 			// A full reader may close the pipe before consuming the newline.
-			written, err := io.WriteString(client, "SET k "+value+"\n")
+			written, err := io.WriteString(client, value+"\n")
 			if err != nil {
 				require.ErrorIs(t, err, io.ErrClosedPipe)
 			}
 			require.GreaterOrEqual(t, written, test.limit)
 			_, err = client.reader.ReadByte()
 			require.ErrorIs(t, err, io.EOF)
-			_, err = n.db.ProcessQuery("GET k")
-			require.EqualError(t, err, "key is absent")
 		})
 	}
 }

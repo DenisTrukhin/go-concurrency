@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-concurrency/database"
 	"github.com/stretchr/testify/require"
 )
 
@@ -16,7 +17,14 @@ func startServer(t *testing.T, limit int, idleTimeout time.Duration) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	n := testNetwork(limit, idleTimeout)
+	db := database.NewDatabase()
+	n := testNetwork(limit, idleTimeout, func(request string) string {
+		result, err := db.ProcessQuery(request)
+		if err != nil {
+			return "failed: " + err.Error()
+		}
+		return result
+	})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -46,6 +54,13 @@ func TestServerCRUD(t *testing.T) {
 	require.Equal(t, "value\n", client.query(t, "GET key"))
 	require.Equal(t, "OK\n", client.query(t, "DEL key"))
 	require.Equal(t, "failed: key is absent\n", client.query(t, "GET key"))
+}
+
+func TestServerAfterQueryError(t *testing.T) {
+	client := dialClient(t, startServer(t, 1, 0))
+	require.Equal(t, "failed: key is absent\n", client.query(t, "GET missing"))
+	require.Equal(t, "failed: fail to compute: fail to parse command: invalid query\n", client.query(t, "GET"))
+	require.Equal(t, "OK\n", client.query(t, "SET key value"))
 }
 
 func TestServerSharedDatabase(t *testing.T) {

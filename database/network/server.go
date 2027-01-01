@@ -11,7 +11,6 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/go-concurrency/database"
 	"github.com/go-concurrency/database/config"
 	"github.com/go-concurrency/utils"
 )
@@ -20,10 +19,13 @@ type Network interface {
 	RunServer(cfg config.Config) error
 }
 
+type Handler func(request string) string
+
 type network struct {
-	db             database.Database
+	handler        Handler
 	sem            *utils.Semaphore
 	logger         *zap.Logger
+	address        string
 	idleTimeout    time.Duration
 	maxMessageSize int
 }
@@ -65,15 +67,7 @@ func (n *network) handleConnection(conn net.Conn) {
 		query := string(data)
 		n.logger.Info("Received data", zap.String("query", query))
 
-		var response string
-		output, err := n.db.ProcessQuery(query)
-		if err != nil {
-			n.logger.Error("Operation failed", zap.Error(err))
-			response = "failed: " + err.Error()
-		} else {
-			n.logger.Info("OK", zap.String("output", output))
-			response = output
-		}
+		response := n.handler(query)
 
 		_, err = conn.Write([]byte(response + "\n"))
 		if err != nil {
@@ -83,8 +77,8 @@ func (n *network) handleConnection(conn net.Conn) {
 	}
 }
 
-func (n *network) RunServer(cfg config.Config) error {
-	listener, err := net.Listen("tcp", cfg.Network.Address)
+func (n *network) RunServer() error {
+	listener, err := net.Listen("tcp", n.address)
 	if err != nil {
 		return fmt.Errorf("fail to start server: %w", err)
 	}
@@ -94,7 +88,7 @@ func (n *network) RunServer(cfg config.Config) error {
 }
 
 func (n *network) serve(listener net.Listener) {
-	n.logger.Info("Database server started")
+	n.logger.Info("Server started")
 
 	for {
 		conn, err := listener.Accept()
@@ -120,12 +114,13 @@ func (n *network) serve(listener net.Listener) {
 	}
 }
 
-func NewNetwork(logger *zap.Logger, cfg config.Config) *network {
+func NewNetwork(logger *zap.Logger, cfg config.NetworkConfig, handler Handler) *network {
 	return &network{
-		db:             database.NewDatabase(),
-		sem:            utils.NewSemaphore(cfg.Network.MaxConnections),
+		handler:        handler,
+		sem:            utils.NewSemaphore(cfg.MaxConnections),
 		logger:         logger,
-		idleTimeout:    cfg.Network.IdleTimeout,
-		maxMessageSize: int(cfg.Network.MaxMessageSize),
+		address:        cfg.Address,
+		idleTimeout:    cfg.IdleTimeout,
+		maxMessageSize: int(cfg.MaxMessageSize),
 	}
 }
